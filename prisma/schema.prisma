@@ -1,0 +1,368 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model agents {
+  id                                                          Int                 @id @default(autoincrement()) @db.UnsignedInt
+  uuid                                                        String              @unique @default(uuid()) @db.Char(36)
+  user_id                                                     Int                 @db.UnsignedInt
+  matricule                                                   String?             @unique(map: "matricule") @db.VarChar(50)
+  nom                                                         String              @db.VarChar(100)
+  prenom                                                      String              @db.VarChar(100)
+  direction_id                                                Int?                @db.UnsignedInt
+  departement_id                                              Int?                @db.UnsignedInt
+  service_id                                                  Int?                @db.UnsignedInt
+  manager_id                                                  Int?                @db.UnsignedInt
+  role_id                                                     Int?                @db.UnsignedInt
+  created_at                                                  DateTime            @default(now()) @db.DateTime(0)
+  updated_at                                                  DateTime            @default(now()) @db.DateTime(0)
+  deleted_at                                                  DateTime?           @db.DateTime(0)
+  departements                                                departements?       @relation(fields: [departement_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_agent_departement")
+  directions                                                  directions?         @relation(fields: [direction_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_agent_direction")
+  agents                                                      agents?             @relation("agentsToagents", fields: [manager_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_agent_manager")
+  other_agents                                                agents[]            @relation("agentsToagents")
+  roles                                                       roles?              @relation(fields: [role_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_agent_role")
+  services                                                    services?           @relation(fields: [service_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_agent_service")
+  utilisateurs                                                utilisateurs        @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_agent_user")
+  delegations_delegations_created_by_idToagents               delegations[]       @relation("delegations_created_by_idToagents")
+  delegations_delegations_delegate_idToagents                 delegations[]       @relation("delegations_delegate_idToagents")
+  delegations_delegations_principal_idToagents                delegations[]       @relation("delegations_principal_idToagents")
+  demandes_paiement_demandes_paiement_ajournee_par_idToagents demandes_paiement[] @relation("demandes_paiement_ajournee_par_idToagents")
+  demandes_paiement_demandes_paiement_demandeur_idToagents    demandes_paiement[] @relation("demandes_paiement_demandeur_idToagents")
+  documents                                                   documents[]
+  paiements                                                   paiements[]
+  receptions_receptions_recu_par_idToagents                   receptions[]        @relation("receptions_recu_par_idToagents")
+  receptions_receptions_visa_daf_idToagents                   receptions[]        @relation("receptions_visa_daf_idToagents")
+  receptions_receptions_visa_directeur_idToagents             receptions[]        @relation("receptions_visa_directeur_idToagents")
+  validation_steps_validation_steps_validated_by_idToagents   validation_steps[]  @relation("validation_steps_validated_by_idToagents")
+  validation_steps_validation_steps_validator_idToagents      validation_steps[]  @relation("validation_steps_validator_idToagents")
+
+  @@index([departement_id], map: "fk_agent_departement")
+  @@index([direction_id], map: "fk_agent_direction")
+  @@index([manager_id], map: "fk_agent_manager")
+  @@index([role_id], map: "fk_agent_role")
+  @@index([service_id], map: "fk_agent_service")
+  @@index([user_id], map: "fk_agent_user")
+}
+
+model audit_logs {
+  id           Int           @id @default(autoincrement()) @db.UnsignedInt
+  uuid         String        @unique @default(uuid()) @db.Char(36)
+  user_id      Int?          @db.UnsignedInt
+  entity_type  String        @db.VarChar(50)
+  entity_id    Int           @db.UnsignedInt
+  action       String        @db.VarChar(50)
+  old_value    Json?
+  new_value    Json?
+  created_at   DateTime      @default(now()) @db.DateTime(0)
+  utilisateurs utilisateurs? @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_audit_user")
+
+  @@index([user_id], map: "fk_audit_user")
+  @@index([entity_type, entity_id], map: "idx_audit_entity")
+}
+
+model conditions_paiement {
+  id                Int               @id @default(autoincrement()) @db.UnsignedInt
+  uuid              String            @unique @default(uuid()) @db.Char(36)
+  demande_id        Int               @db.UnsignedInt
+  label             String            @db.VarChar(100)
+  type_echeance     String            @db.VarChar(50)
+  pourcentage       Decimal?          @db.Decimal(5, 2)
+  montant_prevu     Decimal?          @db.Decimal(18, 2)
+  date_echeance     DateTime?         @db.Date
+  condition_texte   String?           @db.VarChar(255)
+  statut            String            @default("prevu") @db.VarChar(30)
+  paiement_id       Int?              @db.UnsignedInt
+  created_at        DateTime          @default(now()) @db.DateTime(0)
+  updated_at        DateTime          @default(now()) @db.DateTime(0)
+  demandes_paiement demandes_paiement @relation(fields: [demande_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_cond_paiement_demande")
+  paiements         paiements?        @relation(fields: [paiement_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_cond_paiement_paiement")
+
+  @@index([paiement_id], map: "fk_cond_paiement_paiement")
+  @@index([demande_id], map: "idx_cond_paiement_demande")
+}
+
+model delegations {
+  id                                       Int      @id @default(autoincrement()) @db.UnsignedInt
+  uuid                                     String   @unique @default(uuid()) @db.Char(36)
+  principal_id                             Int      @db.UnsignedInt
+  delegate_id                              Int      @db.UnsignedInt
+  role_name                                String   @db.VarChar(50)
+  scope                                    String?  @db.VarChar(100)
+  start_at                                 DateTime @db.DateTime(0)
+  end_at                                   DateTime @db.DateTime(0)
+  is_active                                Boolean  @default(true)
+  created_at                               DateTime @default(now()) @db.DateTime(0)
+  created_by_id                            Int      @db.UnsignedInt
+  agents_delegations_created_by_idToagents agents   @relation("delegations_created_by_idToagents", fields: [created_by_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_delegation_creator")
+  agents_delegations_delegate_idToagents   agents   @relation("delegations_delegate_idToagents", fields: [delegate_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_delegation_delegate")
+  agents_delegations_principal_idToagents  agents   @relation("delegations_principal_idToagents", fields: [principal_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_delegation_principal")
+
+  @@index([created_by_id], map: "fk_delegation_creator")
+  @@index([delegate_id], map: "fk_delegation_delegate")
+  @@index([principal_id], map: "fk_delegation_principal")
+}
+
+model demandes_paiement {
+  id                                               Int                   @id @default(autoincrement()) @db.UnsignedInt
+  uuid                                             String                @unique @default(uuid()) @db.Char(36)
+  motif                                            String                @db.VarChar(255)
+  montant                                          Decimal               @db.Decimal(18, 2)
+  beneficiaire                                     String                @db.VarChar(255)
+  remarque                                         String?               @db.Text
+  demandeur_id                                     Int                   @db.UnsignedInt
+  direction_id                                     Int?                  @db.UnsignedInt
+  departement_id                                   Int?                  @db.UnsignedInt
+  service_id                                       Int?                  @db.UnsignedInt
+  statut                                           String                @default("draft") @db.VarChar(50)
+  budget_prevu                                     Boolean?
+  budget_disponible                                Boolean?
+  paiement_immediat                                Boolean?
+  ajournee                                         Boolean               @default(false)
+  ajournee_le                                      DateTime?             @db.DateTime(0)
+  ajournee_par_id                                  Int?                  @db.UnsignedInt
+  prochaine_revue_le                               DateTime?             @db.DateTime(0)
+  devise                                           String?               @db.VarChar(10)
+  taux_change                                      Decimal?              @db.Decimal(18, 6)
+  montant_base                                     Decimal?              @db.Decimal(18, 2)
+  created_at                                       DateTime              @default(now()) @db.DateTime(0)
+  updated_at                                       DateTime              @default(now()) @db.DateTime(0)
+  deleted_at                                       DateTime?             @db.DateTime(0)
+  conditions_paiement                              conditions_paiement[]
+  agents_demandes_paiement_ajournee_par_idToagents agents?               @relation("demandes_paiement_ajournee_par_idToagents", fields: [ajournee_par_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_demande_ajournee_par")
+  agents_demandes_paiement_demandeur_idToagents    agents                @relation("demandes_paiement_demandeur_idToagents", fields: [demandeur_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_demande_demandeur")
+  departements                                     departements?         @relation(fields: [departement_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_demande_departement")
+  directions                                       directions?           @relation(fields: [direction_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_demande_direction")
+  services                                         services?             @relation(fields: [service_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_demande_service")
+  documents                                        documents[]
+  notifications                                    notifications[]
+  paiements                                        paiements[]
+  receptions                                       receptions[]
+  validation_steps                                 validation_steps[]
+
+  @@index([ajournee_par_id], map: "fk_demande_ajournee_par")
+  @@index([demandeur_id], map: "fk_demande_demandeur")
+  @@index([departement_id], map: "fk_demande_departement")
+  @@index([service_id], map: "fk_demande_service")
+  @@index([direction_id, departement_id], map: "idx_demande_direction")
+  @@index([statut], map: "idx_demande_statut")
+}
+
+model departements {
+  id                Int                 @id @default(autoincrement()) @db.UnsignedInt
+  uuid              String              @unique @default(uuid()) @db.Char(36)
+  direction_id      Int                 @db.UnsignedInt
+  nom               String              @db.VarChar(150)
+  code              String?             @unique(map: "code") @db.VarChar(50)
+  created_at        DateTime            @default(now()) @db.DateTime(0)
+  updated_at        DateTime            @default(now()) @db.DateTime(0)
+  deleted_at        DateTime?           @db.DateTime(0)
+  agents            agents[]
+  demandes_paiement demandes_paiement[]
+  directions        directions          @relation(fields: [direction_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_departement_direction")
+  services          services[]
+
+  @@index([direction_id], map: "fk_departement_direction")
+}
+
+model directions {
+  id                Int                 @id @default(autoincrement()) @db.UnsignedInt
+  uuid              String              @unique @default(uuid()) @db.Char(36)
+  nom               String              @db.VarChar(150)
+  code              String?             @unique(map: "code") @db.VarChar(50)
+  created_at        DateTime            @default(now()) @db.DateTime(0)
+  updated_at        DateTime            @default(now()) @db.DateTime(0)
+  deleted_at        DateTime?           @db.DateTime(0)
+  agents            agents[]
+  demandes_paiement demandes_paiement[]
+  departements      departements[]
+}
+
+model documents {
+  id                Int                @id @default(autoincrement()) @db.UnsignedInt
+  uuid              String             @unique @default(uuid()) @db.Char(36)
+  demande_id        Int?               @db.UnsignedInt
+  reception_id      Int?               @db.UnsignedInt
+  paiement_id       Int?               @db.UnsignedInt
+  type_document     String             @db.VarChar(50)
+  url               String             @db.VarChar(500)
+  nom_fichier       String             @db.VarChar(255)
+  format            String?            @db.VarChar(20)
+  taille            BigInt?
+  upload_by_id      Int                @db.UnsignedInt
+  created_at        DateTime           @default(now()) @db.DateTime(0)
+  demandes_paiement demandes_paiement? @relation(fields: [demande_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_docs_demande")
+  paiements         paiements?         @relation(fields: [paiement_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_docs_paiement")
+  receptions        receptions?        @relation(fields: [reception_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_docs_reception")
+  agents            agents             @relation(fields: [upload_by_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_docs_upload_by")
+
+  @@index([upload_by_id], map: "fk_docs_upload_by")
+  @@index([demande_id], map: "idx_docs_demande")
+  @@index([paiement_id], map: "idx_docs_paiement")
+  @@index([reception_id], map: "idx_docs_reception")
+  @@index([type_document], map: "idx_docs_type")
+}
+
+model notifications {
+  id                Int                @id @default(autoincrement()) @db.UnsignedInt
+  uuid              String             @unique @default(uuid()) @db.Char(36)
+  user_id           Int                @db.UnsignedInt
+  type              String             @db.VarChar(100) // DEMANDE_CREEE, DEMANDE_VALIDEE, DEMANDE_REJETEE, etc.
+  demande_id        Int?               @db.UnsignedInt
+  message           String             @db.Text
+  channel           String             @default("email") @db.VarChar(50)
+  sent_by_email     Boolean            @default(false)
+  email_sent_at     DateTime?          @db.DateTime(0)
+  sent_by_whatsapp  Boolean            @default(false)
+  whatsapp_sent_at  DateTime?          @db.DateTime(0)
+  meta              Json?
+  created_at        DateTime           @default(now()) @db.DateTime(0)
+  read_at           DateTime?          @db.DateTime(0)
+  demandes_paiement demandes_paiement? @relation(fields: [demande_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_notification_demande")
+  utilisateurs      utilisateurs       @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_notification_user")
+
+  @@index([demande_id], map: "idx_notif_demande")
+  @@index([user_id], map: "idx_notif_user")
+}
+
+
+model paiements {
+  id                  Int                   @id @default(autoincrement()) @db.UnsignedInt
+  uuid                String                @unique @default(uuid()) @db.Char(36)
+  demande_id          Int                   @db.UnsignedInt
+  type_paiement       String                @db.VarChar(50)
+  montant             Decimal               @db.Decimal(18, 2)
+  date_paiement       DateTime              @db.DateTime(0)
+  moyen_paiement      String                @db.VarChar(50)
+  reference_piece     String?               @db.VarChar(100)
+  compte_debite       String?               @db.VarChar(100)
+  commentaire         String?               @db.Text
+  comptable_id        Int                   @db.UnsignedInt
+  created_at          DateTime              @default(now()) @db.DateTime(0)
+  conditions_paiement conditions_paiement[]
+  documents           documents[]
+  agents              agents                @relation(fields: [comptable_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_paiement_comp")
+  demandes_paiement   demandes_paiement     @relation(fields: [demande_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_paiement_demande")
+
+  @@index([comptable_id], map: "fk_paiement_comp")
+  @@index([demande_id], map: "idx_paiement_demande")
+}
+
+model receptions {
+  id                                          Int               @id @default(autoincrement()) @db.UnsignedInt
+  uuid                                        String            @unique @default(uuid()) @db.Char(36)
+  demande_id                                  Int               @db.UnsignedInt
+  bon_commande_id                             Int?              @db.UnsignedInt
+  fournisseur                                 String            @db.VarChar(255)
+  description                                 String            @db.VarChar(500)
+  reference_facture                           String?           @db.VarChar(100)
+  montant                                     Decimal?          @db.Decimal(18, 2)
+  date_reception                              DateTime          @db.Date
+  conforme                                    Boolean
+  observations                                String?           @db.Text
+  recu_par_id                                 Int               @db.UnsignedInt
+  visa_directeur_id                           Int?              @db.UnsignedInt
+  visa_daf_id                                 Int?              @db.UnsignedInt
+  signature_recu_par_url                      String?           @db.VarChar(500)
+  signature_directeur_url                     String?           @db.VarChar(500)
+  signature_daf_url                           String?           @db.VarChar(500)
+  created_at                                  DateTime          @default(now()) @db.DateTime(0)
+  updated_at                                  DateTime          @default(now()) @db.DateTime(0)
+  documents                                   documents[]
+  demandes_paiement                           demandes_paiement @relation(fields: [demande_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reception_demande")
+  agents_receptions_recu_par_idToagents       agents            @relation("receptions_recu_par_idToagents", fields: [recu_par_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reception_recu_par")
+  agents_receptions_visa_daf_idToagents       agents?           @relation("receptions_visa_daf_idToagents", fields: [visa_daf_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reception_visa_daf")
+  agents_receptions_visa_directeur_idToagents agents?           @relation("receptions_visa_directeur_idToagents", fields: [visa_directeur_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reception_visa_directeur")
+
+  @@index([recu_par_id], map: "fk_reception_recu_par")
+  @@index([visa_daf_id], map: "fk_reception_visa_daf")
+  @@index([visa_directeur_id], map: "fk_reception_visa_directeur")
+  @@index([demande_id], map: "idx_receptions_demande")
+}
+
+
+model roles {
+  id          Int          @id @default(autoincrement()) @db.UnsignedInt
+  uuid        String       @unique @default(uuid()) @db.Char(36)
+  name        String       @unique(map: "name") @db.VarChar(50)
+  label       String       @db.VarChar(100)
+  description String?      @db.Text
+  created_at  DateTime     @default(now()) @db.DateTime(0)
+  updated_at  DateTime     @default(now()) @db.DateTime(0)
+  agents      agents[]
+  user_roles  user_roles[]
+}
+
+model services {
+  id                Int                 @id @default(autoincrement()) @db.UnsignedInt
+  uuid              String              @unique @default(uuid()) @db.Char(36)
+  departement_id    Int                 @db.UnsignedInt
+  nom               String              @db.VarChar(150)
+  code              String?             @unique(map: "code") @db.VarChar(50)
+  created_at        DateTime            @default(now()) @db.DateTime(0)
+  updated_at        DateTime            @default(now()) @db.DateTime(0)
+  deleted_at        DateTime?           @db.DateTime(0)
+  agents            agents[]
+  demandes_paiement demandes_paiement[]
+  departements      departements        @relation(fields: [departement_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_service_departement")
+
+  @@index([departement_id], map: "fk_service_departement")
+}
+
+model user_roles {
+  user_id      Int          @db.UnsignedInt
+  role_id      Int          @db.UnsignedInt
+  uuid         String       @unique @default(uuid()) @db.Char(36)
+  roles        roles        @relation(fields: [role_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_user_roles_role")
+  utilisateurs utilisateurs @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_user_roles_user")
+
+  @@id([user_id, role_id])
+  @@index([role_id], map: "fk_user_roles_role")
+}
+
+model utilisateurs {
+  id            Int             @id @default(autoincrement()) @db.UnsignedInt
+  uuid          String          @unique @default(uuid()) @db.Char(36)
+  email         String          @unique(map: "email") @db.VarChar(150)
+  password_hash String          @db.VarChar(255)
+  nom           String          @db.VarChar(100)
+  prenom        String          @db.VarChar(100)
+  is_active     Boolean         @default(true)
+  created_at    DateTime        @default(now()) @db.DateTime(0)
+  updated_at    DateTime        @default(now()) @db.DateTime(0)
+  deleted_at    DateTime?       @db.DateTime(0)
+  agents        agents[]
+  audit_logs    audit_logs[]
+  notifications notifications[]
+  user_roles    user_roles[]
+}
+
+model validation_steps {
+  id                                              Int               @id @default(autoincrement()) @db.UnsignedInt
+  uuid                                            String            @unique @default(uuid()) @db.Char(36)
+  demande_id                                      Int               @db.UnsignedInt
+  level                                           Int               @db.UnsignedTinyInt
+  role_name                                       String            @db.VarChar(50)
+  validator_id                                    Int               @db.UnsignedInt
+  status                                          String            @default("en_attente") @db.VarChar(30)
+  validated_by_id                                 Int?              @db.UnsignedInt
+  validated_at                                    DateTime?         @db.DateTime(0)
+  commentaire                                     String?           @db.Text
+  signature_url                                   String?           @db.VarChar(500)
+  created_at                                      DateTime          @default(now()) @db.DateTime(0)
+  updated_at                                      DateTime          @default(now()) @db.DateTime(0)
+  demandes_paiement                               demandes_paiement @relation(fields: [demande_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_step_demande")
+  agents_validation_steps_validated_by_idToagents agents?           @relation("validation_steps_validated_by_idToagents", fields: [validated_by_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_step_validated_by")
+  agents_validation_steps_validator_idToagents    agents            @relation("validation_steps_validator_idToagents", fields: [validator_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_step_validator")
+
+  @@index([validated_by_id], map: "fk_step_validated_by")
+  @@index([validator_id], map: "fk_step_validator")
+  @@index([demande_id], map: "idx_validation_steps_demande")
+  @@index([demande_id, level], map: "idx_validation_steps_level")
+}
+
